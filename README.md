@@ -115,6 +115,38 @@ imprévu avant de suivre sa destination. Il est limité à cinq redirections et
 huit secondes par parcours. Il complète le vérificateur de publication, dont
 le fonctionnement reste inchangé. Voir `tests/check-route.test.mjs`.
 
+## Prototype Cloudflare local (étape 03)
+
+Prototype d'hébergement exclusivement statique sur Cloudflare Workers Static
+Assets, **local uniquement**. Il ne publie rien, ne crée aucun compte ni projet
+et ne change ni GitHub Pages ni le domaine. La publication reste celle de
+`deploy.yml`.
+
+- `cloudflare/` isole Wrangler (version exacte, verrou propre, `ignore-scripts`).
+  Le `npm ci` du site et la CI ne l'installent pas ; `npm run check:dependencies`
+  contrôle aussi son manifeste, son `.npmrc` et son verrou.
+- `cloudflare/wrangler.jsonc` : aucun `main` (aucun script exécuté à chaque
+  visite), aucune route, aucun domaine, aucun compte, `workers_dev` et
+  `preview_urls` à `false`, `html_handling` et `not_found_handling` à `none`.
+  Avec le mode HTML par défaut, les URL en `.html` partent en redirection 307 :
+  `none` est indispensable pour conserver les URL actuelles.
+- `npm run package:cloudflare` construit `dist/` puis `dist-cloudflare/` par la
+  liste `publicFiles`, octet pour octet, et y ajoute les seuls fichiers de
+  contrôle versionnés de `cloudflare/controle/` (lus par Cloudflare, jamais servis) :
+  `_redirects` réécrit en interne `/` et chaque page HTML sans extension vers
+  son fichier (statut 200, aucune redirection, aucune règle générale), comme
+  GitHub Pages ; `_headers` reproduit le type `application/octet-stream` de `/CNAME`.
+- `npm run recette:locale` (après `npm ci --prefix cloudflare`) sert ce paquet
+  sur `127.0.0.1` avec `wrangler dev`, rejoue `checkRoute` sur chaque fichier
+  public, la racine, des paramètres, les pages sans extension et des chemins
+  attendus en 404 (privés, de contrôle, inexistants, barre finale), puis le
+  vérificateur de publication sur le même paquet. Télémétrie et récupération de
+  `Request.cf` sont coupées ; un faux proxy local fait échouer la recette si
+  Wrangler tente une sortie par le proxy.
+
+Ce résultat local ne prouve pas le comportement du réseau Cloudflare (HTTPS,
+variante www, cache) : cela relève d'une prévisualisation autorisée.
+
 ## Contrôle de types du JavaScript actif
 
 `npm run typecheck` contrôle les fichiers JavaScript actifs sans les convertir
@@ -123,7 +155,7 @@ par les workflows qualité et publication.
 
 - `tsconfig.browser.json` : `assets/site.js`, avec les API DOM et sans les
   variables globales Node.
-- `tsconfig.server.json` : scripts Node du dépôt (politique HTTP, socle, liste publique, données du catalogue, génération, build, validation et
+- `tsconfig.server.json` : scripts Node du dépôt (politique HTTP, socle, liste publique, données du catalogue, génération, build, validation, paquet et recette Cloudflare et
   configuration Vite, avec les types Node 24 et sans le DOM.
 
 Les deux activent `strict`, `checkJs` et `noUncheckedIndexedAccess`, sans émission.

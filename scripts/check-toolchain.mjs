@@ -37,13 +37,23 @@ export async function checkToolchain(root) {
     failures.push('package.json : @types/node doit être épinglé à la majeure de .nvmrc.');
   }
 
-  for (const [directory, manifest] of /** @type {[string, Record<string, unknown>][]} */ ([['', site]])) {
+  /** @type {unknown} */
+  const cloudflareJson = JSON.parse(await readFile(path.join(root, 'cloudflare', 'package.json'), 'utf8'));
+  const cloudflare = record(cloudflareJson);
+  const wrangler = string(record(cloudflare.devDependencies).wrangler);
+  if (!exactVersion.test(wrangler)) failures.push('cloudflare/package.json : Wrangler doit avoir une version stable exacte.');
+  if (cloudflare.private !== true) failures.push('cloudflare/package.json : manifeste privé requis.');
+  if (Object.keys(record(cloudflare.dependencies)).length || Object.keys(record(cloudflare.scripts)).length) {
+    failures.push('cloudflare/package.json : outil isolé, sans dépendance d\'exécution ni script.');
+  }
+
+  for (const [directory, manifest] of /** @type {[string, Record<string, unknown>][]} */ ([['', site], ['cloudflare', cloudflare]])) {
     const label = path.join(directory, 'package.json');
     if (manifest.packageManager !== packageManager) failures.push(`${label} : packageManager doit être aligné sur le site.`);
     const engines = record(manifest.engines);
     if (engines.node !== `>=${nodeVersion} <${nodeMajor + 1}`) failures.push(`${label} : engines.node doit suivre .nvmrc et borner la majeure.`);
     if (engines.npm !== `>=${npmVersion} <${npmMajor + 1}`) failures.push(`${label} : engines.npm doit suivre packageManager et borner la majeure.`);
-    if (record(manifest.devDependencies).typescript !== typescript) failures.push(`${label} : TypeScript doit être aligné sur le site.`);
+    if (manifest === site && record(manifest.devDependencies).typescript !== typescript) failures.push(`${label} : TypeScript doit être aligné sur le site.`);
 
     const npmrc = await readFile(path.join(root, directory, '.npmrc'), 'utf8');
     // The last declaration wins, as in an npm ini configuration.

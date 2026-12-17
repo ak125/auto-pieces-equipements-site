@@ -27,6 +27,8 @@
     "scripts/check-route.mjs",
     "scripts/check-http-policy.mjs",
     "scripts/check-toolchain.mjs",
+    "scripts/cloudflare-package.mjs",
+    "scripts/cloudflare-recette.mjs",
     "vite.config.mjs"
   ]
 }
