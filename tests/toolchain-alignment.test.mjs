@@ -36,9 +36,9 @@ test('toolchain alignment rejects independent version and installation-policy dr
     ['disabled exact saving', '.npmrc', text => text + '\nsave-exact=false\n', /save-exact=true/],
     ['missing manifest fields', 'package.json', () => '{}', /packageManager/],
     ['floating Wrangler', 'cloudflare/package.json', json(m => { m.devDependencies.wrangler = '^4.176.0'; }), /Wrangler/],
-    ['Cloudflare tool npm drift', 'cloudflare/package.json', json(m => { m.packageManager = 'npm@11.0.0'; }), /cloudflare\/package.json : packageManager/],
+    ['Cloudflare tool npm drift', 'cloudflare/package.json', json(m => { m.packageManager = 'npm@11.0.0'; }), /cloudflare[\\/]package.json : packageManager/],
     ['Cloudflare tool with scripts', 'cloudflare/package.json', json(m => { m.scripts = { postinstall: 'x' }; }), /outil isolé/],
-    ['Cloudflare tool without exact saving', 'cloudflare/.npmrc', text => text + '\nsave-exact=false\n', /cloudflare\/.npmrc : save-exact/]
+    ['Cloudflare tool without exact saving', 'cloudflare/.npmrc', text => text + '\nsave-exact=false\n', /cloudflare[\\/].npmrc : save-exact/]
   ];
   for (const [name, file, mutate, expected] of scenarios) {
     await t.test(name, async () => {
