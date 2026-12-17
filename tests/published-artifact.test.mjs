@@ -38,6 +38,8 @@ test('validation checks the published artifact independently of its source', asy
   });
 
   const scenarios = [
+    ['missing CSS image', 'assets/site.css', /$/, '\n.hero {background:url(images/absent.webp)}', /site\.css: CSS vers un fichier non publié \(images\/absent\.webp\)/],
+    ['missing srcset candidate', 'index.html', /<\/body>/, '<source srcset="/logo.svg 1x, /absent.svg 2x"></body>', /index\.html: srcset vers un fichier non publié \(\/absent\.svg\)/],
     ['missing H1', 'index.html', /<h1\b[^>]*>[\s\S]*?<\/h1>/i, '', /index\.html: H1 principal attendu une fois/],
     ['second real H1', 'index.html', /<\/body>/, '<h1>Deuxième titre</h1></body>', /index\.html: H1 principal attendu une fois/],
     ['H1 only in comment', 'index.html', /(<h1\b[^>]*>[\s\S]*?<\/h1>)/i, '<!-- $1 -->', /index\.html: H1 principal attendu une fois/],

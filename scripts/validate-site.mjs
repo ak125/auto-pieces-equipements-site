@@ -150,7 +150,12 @@ const publishedPages = new Map(await Promise.all(publicFiles
   .filter(file => file.endsWith('.html'))
   .map(async file => /** @type {[string, string]} */ ([file, await readFile(path.join(outputDirectory, file), 'utf8')]))));
 const deployedHtml = [...publishedPages.values()].join('\n');
-failures.push(...checkPublicReferences(publishedPages, publicFiles));
+/** @type {Map<string, string>} */
+const stylesheets = new Map();
+for (const file of publicFiles.filter(file => file.endsWith('.css'))) {
+  stylesheets.set(file, await readFile(path.join(outputDirectory, file), 'utf8'));
+}
+failures.push(...checkPublicReferences(publishedPages, publicFiles, stylesheets));
 
 const sitemap = await readFile(path.join(outputDirectory, 'sitemap.xml'), 'utf8');
 // Deliberately limited to our flat sitemap format, not a general XML validator.

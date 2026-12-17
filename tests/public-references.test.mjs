@@ -76,3 +76,31 @@ test('inert template references do not create published links or resources', () 
     <div id="contact"></div><a href="#contact">Contact</a>
   `), []);
 });
+
+test('stylesheet paths use the CSS directory and ignore strings, comments and data URLs', () => {
+  const styles = new Map([['assets/site.css', `
+    /* url(absent.svg) */ @import "site.css";
+    a { content: "url(fake.svg)"; background: url( '../logo.svg?v=1' ), url(data:image/png;base64,AAA); }
+    b { background: URL(logo.svg) } @import 'absent.css';`]]);
+  assert.deepEqual(checkPublicReferences(new Map(), files, styles), [
+    'assets/site.css: CSS vers un fichier non publié (logo.svg)',
+    'assets/site.css: CSS vers un fichier non publié (absent.css)'
+  ]);
+});
+
+test('inline styles use the page directory and ignore inert markup', () => {
+  assert.deepEqual(check(`<script>"<style>b{background:url(fake.svg)}</style>"</script>
+    <template><style>a{background:url(inert.svg)}</style></template>
+    <style>a{background:url(logo.svg)}</style>`,
+    `<main style="background:url(&quot;../logo.svg&quot;)"></main>
+    <style>a {background:url('missing.svg')}</style>`),
+    ['catalog/item.html: CSS vers un fichier non publié (missing.svg)']);
+});
+
+test('responsive images check all candidates including URLs with commas and encoded paths', () => {
+  assert.deepEqual(check(`<img srcset="data:image/png;base64,AAA 1x, /logo.svg 2x, absent.svg 3x">
+    <source srcset="/logo.svg, /%6cogo.svg 500w, /a,b.png 900w">`), [
+    'index.html: srcset vers un fichier non publié (absent.svg)',
+    'index.html: srcset vers un fichier non publié (/a,b.png)'
+  ]);
+});

@@ -100,7 +100,20 @@ Une page ou ressource non publiée, une ancre absente ou un identifiant HTML
 dupliqué fait échouer `npm test` et la CI. Le contrôle lit le HTML statique généré,
 ignore commentaires et contenu textuel des scripts, et ne contacte aucun service
 externe. Il ne remplace pas une vérification des liens externes ou du navigateur.
-Les références dans CSS et `srcset` ne font pas partie de ce contrôle.
+Les candidats de `srcset` et les références CSS des gabarits (`url()` et
+`@import` entre guillemets) sont contrôlés dans les feuilles publiées, blocs
+`style` et attributs `style`. Les chemins relatifs partent du fichier qui les
+contient. Le lecteur reste limité à ces syntaxes statiques, sans interprétation
+des échappements CSS complexes, des descripteurs ou des styles injectés en JavaScript.
+Les références des contenus inertes de `template` sont ignorées.
+
+Pour la recette des URL, `checkRoute` dans `scripts/check-route.mjs` accepte
+une liste ordonnée `redirects` (URL et statut par saut) et une `destination`
+(URL, statut 200, `mime` et `sha256` de l’artefact, ou URL et statut 404).
+Une liste vide impose une réponse directe. Le contrôle refuse tout saut
+imprévu avant de suivre sa destination. Il est limité à cinq redirections et
+huit secondes par parcours. Il complète le vérificateur de publication, dont
+le fonctionnement reste inchangé. Voir `tests/check-route.test.mjs`.
 
 ## Contrôle de types du JavaScript actif
 
@@ -132,4 +145,4 @@ Le [plan opérationnel SEO local](marketing/google-business/plan-optimisation.md
 
 Le validateur de `dist/` compare l'ensemble exact des URL du sitemap aux canonical de `seoPages` (accueil à la racine). Il rejette doublons, omissions et URL étrangères ou exclues. Format volontairement limité : XML 1.0 UTF-8 optionnel, `urlset` plat dans le namespace sitemap par défaut, un `loc` textuel par `url`, puis métadonnées simples `lastmod`, `changefreq`, `priority` facultatives. Ordre des URL, indentation et espaces autour des valeurs sont indifférents. Les attributs XML acceptent les guillemets simples ou doubles, avec une paire cohérente pour chaque attribut. DTD, CDATA, entités, namespaces préfixés, extensions et commentaires XML ne sont pas pris en charge : leur présence échoue explicitement. Ce contrôle ne certifie pas tout XML ni la validité calendaire des métadonnées. Aucun `lastmod` n'est actualisé au build.
 
-Pour nos gabarits, un seul H1 principal est attendu. Le lecteur statique existant ignore commentaires, contenu de script/style/textarea/title et contenu des `template`, même imbriqués, pour ce comptage. Les templates restent inspectés pour les références publiques, afin d'éviter des ressources cassées lors d'une activation future. Il ne s'agit ni d'un parseur HTML général, ni d'une preuve de visibilité CSS, ni d'une condition universelle d'indexation. L'identité et le numéro des entrées `AutoPartsStore` présentes dans `@graph` sont comparés aux valeurs du magasin ; seuls les formats national et international connus sont équivalents. La présence de toute la structure sémantique et le rendu restent des contrôles distincts.
+Pour nos gabarits, un seul H1 principal est attendu. Le lecteur statique existant ignore commentaires, contenu de script/style/textarea/title et contenu des `template`, même imbriqués, pour ce comptage. Il ne s'agit ni d'un parseur HTML général, ni d'une preuve de visibilité CSS, ni d'une condition universelle d'indexation. L'identité et le numéro des entrées `AutoPartsStore` présentes dans `@graph` sont comparés aux valeurs du magasin ; seuls les formats national et international connus sont équivalents. La présence de toute la structure sémantique et le rendu restent des contrôles distincts.
