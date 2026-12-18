@@ -78,7 +78,8 @@ test('preview workflow is manual, main only, approved, pinned and keeps secrets 
   for (const job of ['build:', 'deploy:']) {
     assert.match(jobs.find(part => part.startsWith(job)) ?? '', /if: github.ref == 'refs\/heads\/main'/, job);
   }
-  assert.equal([...workflow.matchAll(/secrets\./g)].length, 1);
+  assert.equal([...workflow.matchAll(/secrets\./g)].length, 2);
+  assert.match(deploy, /Refuse an empty Cloudflare token[\s\S]*exit 1[\s\S]*Deploy the preview/);
   assert.match(deploy, /secrets\.CLOUDFLARE_API_TOKEN_PREVISUALISATION/);
   assert.match(deploy, /manifest.mjs verify previsualisation[\s\S]*wrangler deploy --config wrangler.previsualisation.jsonc[\s\S]*manifest.mjs record/);
   assert.doesNotMatch(workflow, /wrangler\.jsonc|dist-cloudflare\/|auto-pieces-equipements\.fr/);
