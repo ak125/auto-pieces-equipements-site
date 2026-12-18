@@ -1,0 +1,17 @@
+// Prototype local de l'étape 03 : hébergement exclusivement statique.
+// Aucun script exécuté à chaque visite (pas de "main"), aucune route, aucun domaine,
+// aucun compte, aucune URL workers.dev ni de prévisualisation.
+// Le dossier servi est produit par scripts/cloudflare-package.mjs depuis dist/.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ape-recette-statique",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "directory": "../dist-cloudflare",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

@@ -17,6 +17,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test:unit": "node --test --test-concurrency=2 tests/*.test.mjs",
     "typecheck": "tsc -p tsconfig.browser.json && tsc -p tsconfig.server.json && tsc -p tsconfig.marketing.json",
+    "package:cloudflare": "npm run build && node scripts/cloudflare-package.mjs",
+    "recette:locale": "npm run package:cloudflare && node scripts/cloudflare-recette.mjs",
     "test": "npm run check:dependencies && npm run typecheck && npm run test:unit && npm run build && node scripts/validate-site.mjs"
   },
   "keywords": [],

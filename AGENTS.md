@@ -32,3 +32,8 @@
   Les workflows lisent npm depuis `packageManager`, sans recopier sa version.
 - Vérifier les liens et ressources sur le HTML de `dist/`, avec les ancres des
   pages cibles. Préserver les tests de références cassées dans le seul artefact.
+- Le prototype Cloudflare de `cloudflare/` reste local : aucun `main`, route,
+  domaine, compte ni URL `workers.dev` ; `html_handling` et `not_found_handling`
+  à `none`. Ne pas lancer `wrangler deploy`, `versions upload` ni de commande
+  Cloudflare Pages sans mandat explicite. Le paquet `dist-cloudflare/` se construit
+  uniquement par `scripts/cloudflare-package.mjs` depuis `dist/`.

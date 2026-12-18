@@ -86,3 +86,6 @@ wrangler.toml.backup
 # Fichiers uploadés par les utilisateurs (si applicable)
 uploads/
 public/uploads/
+
+# Paquet local de la recette Cloudflare (reconstruit depuis dist/)
+dist-cloudflare/
