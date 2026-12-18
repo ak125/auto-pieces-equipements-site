@@ -19,6 +19,8 @@
     "typecheck": "tsc -p tsconfig.browser.json && tsc -p tsconfig.server.json && tsc -p tsconfig.marketing.json",
     "package:cloudflare": "npm run build && node scripts/cloudflare-package.mjs",
     "recette:locale": "npm run package:cloudflare && node scripts/cloudflare-recette.mjs",
+    "package:previsualisation": "npm run build && node scripts/cloudflare-package.mjs --previsualisation",
+    "recette:previsualisation-locale": "npm run package:previsualisation && node scripts/cloudflare-recette.mjs --previsualisation",
     "test": "npm run check:dependencies && npm run typecheck && npm run test:unit && npm run build && node scripts/validate-site.mjs"
   },
   "keywords": [],

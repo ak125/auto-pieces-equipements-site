@@ -147,6 +147,25 @@ et ne change ni GitHub Pages ni le domaine. La publication reste celle de
 Ce résultat local ne prouve pas le comportement du réseau Cloudflare (HTTPS,
 variante www, cache) : cela relève d'une prévisualisation autorisée.
 
+## Prévisualisation Cloudflare (étape 04)
+
+Une prévisualisation sur une URL `workers.dev` est une publication externe :
+elle n'a lieu que sur mandat explicite du titulaire, avec un compte Cloudflare
+en offre Free sans moyen de paiement. Le domaine, le DNS et GitHub Pages ne
+changent pas.
+
+- `cloudflare/wrangler.previsualisation.jsonc` ne diffère de `wrangler.jsonc`
+  que par son nom, `workers_dev: true` et son paquet. Toujours aucun `main`,
+  route ni domaine.
+- `npm run package:previsualisation` construit `dist-cloudflare-previsualisation/`
+  avec les fichiers de `cloudflare/controle-previsualisation/` : mêmes
+  réécritures, plus `X-Robots-Tag: noindex` sur toutes les réponses. La garde
+  du paquet exige ce noindex en prévisualisation et le refuse en production.
+  Un noindex ne protège aucune information : seul du contenu déjà public y figure.
+- `npm run recette:previsualisation-locale` rejoue la matrice en local avec le
+  noindex. Après publication, `node scripts/cloudflare-recette.mjs --previsualisation --url https://<nom>.<compte>.workers.dev/`
+  rejoue la matrice et le vérificateur sur le même paquet ; l'URL du magasin est refusée.
+
 ## Contrôle de types du JavaScript actif
 
 `npm run typecheck` contrôle les fichiers JavaScript actifs sans les convertir

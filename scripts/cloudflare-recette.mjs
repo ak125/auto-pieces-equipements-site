@@ -75,6 +75,42 @@ export async function runRoutingMatrix({ baseUrl, packageDirectory }) {
   return results;
 }
 
+/**
+ * Contrôle de l'en-tête X-Robots-Tag sur un échantillon couvrant 200, réécriture et 404 :
+ * `noindex` partout en prévisualisation, absent en production.
+ * @param {{baseUrl: string, expectNoindex: boolean, routes?: string[]}} options
+ */
+export async function checkIndexing({ baseUrl, expectNoindex, routes = ['/', '/index.html', '/batterie-voiture-les-pavillons-sous-bois',
+  '/robots.txt', '/sitemap.xml', '/assets/site.css', '/CNAME', '/page-inexistante'] }) {
+  /** @type {{label: string, ok: boolean, error?: string}[]} */
+  const results = [];
+  for (const route of routes) {
+    try {
+      const response = await fetch(new URL(route, baseUrl), { redirect: 'manual', signal: AbortSignal.timeout(8_000) });
+      await response.body?.cancel();
+      const value = response.headers.get('x-robots-tag');
+      const ok = expectNoindex ? value?.trim().toLowerCase() === 'noindex' : value === null;
+      results.push(ok ? { label: `${route} X-Robots-Tag`, ok } : { label: `${route} X-Robots-Tag`, ok, error: `valeur ${value ?? 'absente'}` });
+    } catch (error) {
+      results.push({ label: `${route} X-Robots-Tag`, ok: false, error: error instanceof Error ? error.message : 'erreur inconnue' });
+    }
+  }
+  return results;
+}
+
+/**
+ * URL distante acceptée : uniquement une prévisualisation HTTPS sur workers.dev,
+ * jamais le domaine du magasin.
+ * @param {string} value
+ */
+export function previewBaseUrl(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.workers.dev') || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+    throw new Error('URL de prévisualisation refusée : https://<nom>.<compte>.workers.dev/ attendu.');
+  }
+  return url.href;
+}
+
 /** Sentinelle : faux proxy local qui compte toute tentative de sortie de Wrangler. */
 async function startProxySentinel() {
   let connections = 0;
@@ -108,56 +144,77 @@ async function waitForServer(baseUrl) {
   throw new Error('Serveur local Wrangler non disponible après 30 secondes.');
 }
 
+/**
+ * @param {{baseUrl: string, packageDirectory: string, expectNoindex: boolean, remote: boolean}} options
+ */
+async function runAcceptance({ baseUrl, packageDirectory, expectNoindex, remote }) {
+  const matrix = [...await runRoutingMatrix({ baseUrl, packageDirectory }), ...await checkIndexing({ baseUrl, expectNoindex })];
+  const publication = await verifyPublication({ artifactDirectory: packageDirectory, baseUrl, attempts: remote ? 3 : 1, delayMs: remote ? 10_000 : 0 });
+  const matrixFailures = matrix.filter(result => !result.ok);
+  const publicationFailures = publication.results.filter(result => !result.match);
+  for (const failure of matrixFailures) console.error(`${failure.label} : ${failure.error}`);
+  for (const failure of publicationFailures) console.error(`${failure.file} : HTTP ${failure.status}, contenu ou statut inattendu.`);
+  const total = matrix.length + publication.results.length;
+  console.log(`Recette ${remote ? 'distante' : 'locale'} : ${total - matrixFailures.length - publicationFailures.length}/${total} contrôles conformes `
+    + `(${matrix.length} routes et en-têtes, ${publication.results.length} contrôles de publication) sur ${baseUrl}`);
+  return !matrixFailures.length && !publicationFailures.length;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const root = fileURLToPath(new URL('../', import.meta.url));
-  const packageDirectory = path.join(root, 'dist-cloudflare');
-  const sentinel = await startProxySentinel();
-  const port = await freePort();
-  const baseUrl = `http://127.0.0.1:${port}/`;
-  const wrangler = path.join(root, 'cloudflare/node_modules/wrangler/bin/wrangler.js');
-  const child = spawn(process.execPath, [wrangler, 'dev', '--ip', '127.0.0.1', '--port', String(port), '--show-interactive-dev-session=false'], {
-    cwd: path.join(root, 'cloudflare'),
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      WRANGLER_SEND_METRICS: 'false',
-      CLOUDFLARE_CF_FETCH_ENABLED: 'false',
-      WRANGLER_HIDE_BANNER: 'true',
-      HTTP_PROXY: sentinel.url, HTTPS_PROXY: sentinel.url, http_proxy: sentinel.url, https_proxy: sentinel.url,
-      NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost'
+  const preview = process.argv.includes('--previsualisation');
+  const urlIndex = process.argv.indexOf('--url');
+  const packageDirectory = path.join(root, preview ? 'dist-cloudflare-previsualisation' : 'dist-cloudflare');
+  if (urlIndex !== -1) {
+    try {
+      if (!preview) throw new Error('La recette distante ne vise que la prévisualisation (--previsualisation).');
+      const ok = await runAcceptance({ baseUrl: previewBaseUrl(process.argv[urlIndex + 1] ?? ''), packageDirectory, expectNoindex: true, remote: true });
+      if (!ok) process.exitCode = 1;
+    } catch (error) {
+      console.error(`Recette impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
+      process.exitCode = 1;
     }
-  });
-  let log = '';
-  child.stdout.on('data', chunk => { log += chunk; });
-  child.stderr.on('data', chunk => { log += chunk; });
-  let failed = false;
-  try {
-    await waitForServer(baseUrl);
-    const matrix = await runRoutingMatrix({ baseUrl, packageDirectory });
-    const publication = await verifyPublication({ artifactDirectory: packageDirectory, baseUrl, attempts: 1, delayMs: 0 });
-    const matrixFailures = matrix.filter(result => !result.ok);
-    const publicationFailures = publication.results.filter(result => !result.match);
-    for (const failure of matrixFailures) console.error(`${failure.label} : ${failure.error}`);
-    for (const failure of publicationFailures) console.error(`${failure.file} : HTTP ${failure.status}, contenu ou statut inattendu.`);
-    const total = matrix.length + publication.results.length;
-    console.log(`Recette locale : ${total - matrixFailures.length - publicationFailures.length}/${total} contrôles conformes `
-      + `(${matrix.length} routes, ${publication.results.length} contrôles de publication) sur ${baseUrl}`);
-    if (matrixFailures.length || publicationFailures.length) failed = true;
-  } catch (error) {
-    console.error(`Recette impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
-    console.error(log.slice(-2_000));
-    failed = true;
-  } finally {
-    child.kill();
-    await delay(300);
-    const outbound = sentinel.count();
-    await sentinel.close();
-    if (outbound) {
-      console.error(`Appel extérieur détecté : ${outbound} connexion(s) vers la sentinelle réseau.`);
+  } else {
+    const sentinel = await startProxySentinel();
+    const port = await freePort();
+    const baseUrl = `http://127.0.0.1:${port}/`;
+    const wrangler = path.join(root, 'cloudflare/node_modules/wrangler/bin/wrangler.js');
+    const config = preview ? 'wrangler.previsualisation.jsonc' : 'wrangler.jsonc';
+    const child = spawn(process.execPath, [wrangler, 'dev', '--config', config, '--ip', '127.0.0.1', '--port', String(port), '--show-interactive-dev-session=false'], {
+      cwd: path.join(root, 'cloudflare'),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        WRANGLER_SEND_METRICS: 'false',
+        CLOUDFLARE_CF_FETCH_ENABLED: 'false',
+        WRANGLER_HIDE_BANNER: 'true',
+        HTTP_PROXY: sentinel.url, HTTPS_PROXY: sentinel.url, http_proxy: sentinel.url, https_proxy: sentinel.url,
+        NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost'
+      }
+    });
+    let log = '';
+    child.stdout.on('data', chunk => { log += chunk; });
+    child.stderr.on('data', chunk => { log += chunk; });
+    let failed = false;
+    try {
+      await waitForServer(baseUrl);
+      failed = !await runAcceptance({ baseUrl, packageDirectory, expectNoindex: preview, remote: false });
+    } catch (error) {
+      console.error(`Recette impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
+      console.error(log.slice(-2_000));
       failed = true;
-    } else {
-      console.log('Aucune connexion sortante vers la sentinelle réseau pendant la recette.');
+    } finally {
+      child.kill();
+      await delay(300);
+      const outbound = sentinel.count();
+      await sentinel.close();
+      if (outbound) {
+        console.error(`Appel extérieur détecté : ${outbound} connexion(s) vers la sentinelle réseau.`);
+        failed = true;
+      } else {
+        console.log('Aucune connexion sortante vers la sentinelle réseau pendant la recette.');
+      }
     }
+    if (failed) process.exitCode = 1;
   }
-  if (failed) process.exitCode = 1;
 }

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 const forbiddenName = ['ax', 'ios'].join('');
 const forbiddenPattern = new RegExp(`\\b${forbiddenName}\\b`, 'i');
 const ignoredDirectories = new Set([
-  '.git', 'node_modules', 'tmp', 'temp', 'dist', 'dist-cloudflare', 'build', 'coverage',
+  '.git', 'node_modules', 'tmp', 'temp', 'dist', 'dist-cloudflare', 'dist-cloudflare-previsualisation', 'build', 'coverage',
   '.wrangler', '.cache', '.vite'
 ]);
 const sourceExtension = /\.(?:[cm]?[jt]sx?|html?|ya?ml)$/i;

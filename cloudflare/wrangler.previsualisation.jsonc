@@ -1,0 +1,17 @@
+// Prévisualisation de l'étape 04, sur mandat explicite de Fafa uniquement.
+// Hébergement exclusivement statique : aucun "main", aucune route, aucun domaine.
+// Seule différence avec wrangler.jsonc : URL workers.dev activée, nom distinct,
+// paquet distinct (en-tête X-Robots-Tag: noindex sur toutes les réponses).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ape-previsualisation-statique",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "directory": "../dist-cloudflare-previsualisation",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

@@ -1,0 +1,19 @@
+# Lu par Cloudflare, jamais servi. Réécritures internes (statut 200) : l’URL affichée
+# ne change pas et aucune redirection n’est émise. Reproduit GitHub Pages, qui sert
+# chaque page HTML aussi sans extension (relevé du 17 déc. 2026). Aucune règle générale.
+/ /index.html 200
+/google0e5c21df16b1a8df /google0e5c21df16b1a8df.html 200
+/index /index.html 200
+/pieces-auto-les-pavillons-sous-bois /pieces-auto-les-pavillons-sous-bois.html 200
+/batterie-voiture-les-pavillons-sous-bois /batterie-voiture-les-pavillons-sous-bois.html 200
+/plaquettes-disques-frein-les-pavillons-sous-bois /plaquettes-disques-frein-les-pavillons-sous-bois.html 200
+/filtres-vidange-les-pavillons-sous-bois /filtres-vidange-les-pavillons-sous-bois.html 200
+/kit-distribution-les-pavillons-sous-bois /kit-distribution-les-pavillons-sous-bois.html 200
+/alternateur-demarreur-les-pavillons-sous-bois /alternateur-demarreur-les-pavillons-sous-bois.html 200
+/suspension-amortisseurs-les-pavillons-sous-bois /suspension-amortisseurs-les-pavillons-sous-bois.html 200
+/embrayage-voiture-les-pavillons-sous-bois /embrayage-voiture-les-pavillons-sous-bois.html 200
+/huile-moteur-entretien-les-pavillons-sous-bois /huile-moteur-entretien-les-pavillons-sous-bois.html 200
+/livraison-pieces-auto-93 /livraison-pieces-auto-93.html 200
+/pieces-auto-garages-professionnels-93 /pieces-auto-garages-professionnels-93.html 200
+/mentions-legales /mentions-legales.html 200
+/politique-confidentialite /politique-confidentialite.html 200

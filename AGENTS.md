@@ -35,5 +35,6 @@
 - Le prototype Cloudflare de `cloudflare/` reste local : aucun `main`, route,
   domaine, compte ni URL `workers.dev` ; `html_handling` et `not_found_handling`
   à `none`. Ne pas lancer `wrangler deploy`, `versions upload` ni de commande
-  Cloudflare Pages sans mandat explicite. Le paquet `dist-cloudflare/` se construit
+  Cloudflare Pages sans mandat explicite ; la seule publication prévue est la
+  prévisualisation `wrangler.previsualisation.jsonc`, avec son paquet noindex. Le paquet `dist-cloudflare/` se construit
   uniquement par `scripts/cloudflare-package.mjs` depuis `dist/`.

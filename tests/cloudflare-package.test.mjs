@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { buildCloudflarePackage, controlFiles, expectedRewrites, readRules } from '../scripts/cloudflare-package.mjs';
-import { expectedMime, notFoundPaths } from '../scripts/cloudflare-recette.mjs';
+import { buildCloudflarePackage, checkIndexingRules, controlFiles, expectedRewrites, readRules } from '../scripts/cloudflare-package.mjs';
+import { expectedMime, notFoundPaths, previewBaseUrl } from '../scripts/cloudflare-recette.mjs';
 import { publicFiles } from '../scripts/site-config.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
@@ -87,5 +87,51 @@ test('local acceptance matrix covers every public file type and expected 404', (
   assert.throws(() => expectedMime('archive.zip'), /type MIME attendu inconnu/);
   for (const route of ['/_redirects', '/_headers', '/wrangler.jsonc', '/package.json', '/batterie-voiture-les-pavillons-sous-bois/']) {
     assert.ok(notFoundPaths.includes(route), route);
+  }
+});
+
+/** @param {string} file */
+async function readJsonc(file) {
+  const text = await readFile(path.join(repository, file), 'utf8');
+  return JSON.parse(text.split('\n').filter(line => !line.trim().startsWith('//')).join('\n'));
+}
+
+test('preview config differs from the local prototype only by name, workers.dev and package', async () => {
+  const production = await readJsonc('cloudflare/wrangler.jsonc');
+  const preview = await readJsonc('cloudflare/wrangler.previsualisation.jsonc');
+  assert.equal(preview.name, 'ape-previsualisation-statique');
+  assert.equal(preview.workers_dev, true);
+  assert.deepEqual(preview.assets, { ...production.assets, directory: '../dist-cloudflare-previsualisation' });
+  const strip = (/** @type {Record<string, unknown>} */ config) => {
+    const { name, workers_dev, assets, ...rest } = config;
+    return rest;
+  };
+  assert.deepEqual(strip(preview), strip(production));
+});
+
+test('preview control files keep the production rewrites and add a global noindex', async () => {
+  const previewDirectory = path.join(repository, 'cloudflare/controle-previsualisation');
+  assert.equal(await readFile(path.join(previewDirectory, '_redirects'), 'utf8'), await readFile(path.join(controlDirectory, '_redirects'), 'utf8'));
+  assert.deepEqual(readRules(await readFile(path.join(previewDirectory, '_headers'), 'utf8')),
+    ['/*', 'X-Robots-Tag: noindex', '/CNAME', 'Content-Type: application/octet-stream']);
+});
+
+test('noindex guard: required on the preview package, refused on the production package', async (t) => {
+  assert.throws(() => checkIndexingRules('/*\n  X-Robots-Tag: noindex\n', 'production'), /interdit dans le paquet de production/);
+  assert.throws(() => checkIndexingRules('/CNAME\n  Content-Type: application/octet-stream\n', 'previsualisation'), /exige une seule règle/);
+  assert.throws(() => checkIndexingRules('/index.html\n  X-Robots-Tag: noindex\n', 'previsualisation'), /exige une seule règle/);
+  assert.doesNotThrow(() => checkIndexingRules('/*\n  X-Robots-Tag: noindex\n', 'previsualisation'));
+  const { dist, control, output } = await fixture(t);
+  await writeFile(path.join(control, '_headers'), '/*\n  X-Robots-Tag: noindex\n');
+  await assert.rejects(buildCloudflarePackage({ distDirectory: dist, controlDirectory: control, outputDirectory: output, files }), /production/);
+  const report = await buildCloudflarePackage({ distDirectory: dist, controlDirectory: control, outputDirectory: output, files, mode: 'previsualisation' });
+  assert.equal(report.files, files.length);
+});
+
+test('remote acceptance only targets an HTTPS workers.dev preview, never the store domain', () => {
+  assert.equal(previewBaseUrl('https://ape-previsualisation-statique.exemple.workers.dev/'), 'https://ape-previsualisation-statique.exemple.workers.dev/');
+  for (const url of ['https://auto-pieces-equipements.fr/', 'http://ape.exemple.workers.dev/', 'https://ape.exemple.workers.dev/page',
+    'https://ape.exemple.workers.dev/?x=1', 'https://workers.dev.exemple.fr/']) {
+    assert.throws(() => previewBaseUrl(url), /URL de prévisualisation refusée/, url);
   }
 });
