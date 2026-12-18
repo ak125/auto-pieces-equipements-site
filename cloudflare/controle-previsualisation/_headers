@@ -1,0 +1,7 @@
+# Prévisualisation uniquement : lu par Cloudflare, jamais servi.
+# Le doublon de recette ne doit pas être indexé. Ce fichier n'entre jamais
+# dans le paquet de production (garde dans scripts/cloudflare-package.mjs).
+/*
+  X-Robots-Tag: noindex
+/CNAME
+  Content-Type: application/octet-stream

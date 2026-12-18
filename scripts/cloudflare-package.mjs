@@ -38,10 +38,30 @@ async function listFiles(directory, prefix = '') {
 }
 
 /**
- * Construit le paquet Cloudflare par liste explicite depuis un dist/ déjà validé.
- * @param {{distDirectory: string, controlDirectory: string, outputDirectory: string, files?: readonly string[]}} options
+ * Garde du noindex : obligatoire sur toute la prévisualisation, interdit en production.
+ * @param {string} headers contenu de `_headers`
+ * @param {'production' | 'previsualisation'} mode
  */
-export async function buildCloudflarePackage({ distDirectory, controlDirectory, outputDirectory, files = publicFiles }) {
+export function checkIndexingRules(headers, mode) {
+  const rules = readRules(headers);
+  const robots = rules.filter(rule => /^x-robots-tag\s*:/i.test(rule));
+  if (mode === 'production') {
+    if (robots.length) throw new Error('_headers : X-Robots-Tag interdit dans le paquet de production.');
+    return;
+  }
+  const globalIndex = rules.indexOf('/*');
+  if (globalIndex === -1 || !/^x-robots-tag\s*:\s*noindex$/i.test(rules[globalIndex + 1] ?? '') || robots.length !== 1) {
+    throw new Error('_headers : la prévisualisation exige une seule règle /* avec X-Robots-Tag: noindex.');
+  }
+}
+
+/**
+ * Construit le paquet Cloudflare par liste explicite depuis un dist/ déjà validé.
+ * @param {{distDirectory: string, controlDirectory: string, outputDirectory: string, files?: readonly string[],
+ * mode?: 'production' | 'previsualisation'}} options
+ */
+export async function buildCloudflarePackage({ distDirectory, controlDirectory, outputDirectory, files = publicFiles, mode = 'production' }) {
+  checkIndexingRules(await readFile(path.join(controlDirectory, '_headers'), 'utf8'), mode);
   const rules = readRules(await readFile(path.join(controlDirectory, '_redirects'), 'utf8'));
   const expected = expectedRewrites(files);
   if (rules.length !== expected.length || rules.some((rule, index) => rule !== expected[index])) {
@@ -72,13 +92,15 @@ export async function buildCloudflarePackage({ distDirectory, controlDirectory, 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const root = fileURLToPath(new URL('../', import.meta.url));
+  const preview = process.argv.includes('--previsualisation');
   try {
     const report = await buildCloudflarePackage({
       distDirectory: path.join(root, 'dist'),
-      controlDirectory: path.join(root, 'cloudflare/controle'),
-      outputDirectory: path.join(root, 'dist-cloudflare')
+      controlDirectory: path.join(root, preview ? 'cloudflare/controle-previsualisation' : 'cloudflare/controle'),
+      outputDirectory: path.join(root, preview ? 'dist-cloudflare-previsualisation' : 'dist-cloudflare'),
+      mode: preview ? 'previsualisation' : 'production'
     });
-    console.log(`Paquet Cloudflare : ${report.files} fichiers publics identiques à dist/, ${report.controlFiles} fichiers de contrôle.`);
+    console.log(`Paquet Cloudflare${preview ? ' de prévisualisation (noindex)' : ''} : ${report.files} fichiers publics identiques à dist/, ${report.controlFiles} fichiers de contrôle.`);
   } catch (error) {
     console.error(`Paquet Cloudflare impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
     process.exitCode = 1;

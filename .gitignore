@@ -89,3 +89,6 @@ public/uploads/
 
 # Paquet local de la recette Cloudflare (reconstruit depuis dist/)
 dist-cloudflare/
+
+# Paquet de prévisualisation Cloudflare (reconstruit depuis dist/)
+dist-cloudflare-previsualisation/
