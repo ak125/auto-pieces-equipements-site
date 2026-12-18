@@ -1,0 +1,141 @@
+name: Cloudflare preview
+
+# Publication manuelle de la prévisualisation workers.dev (noindex).
+# Ne se déclenche jamais sur une PR ni sur un push : GitHub Pages reste la seule
+# publication automatique de la vitrine. Le déploiement attend l'approbation de
+# l'environnement « cloudflare-previsualisation » et n'accepte que main.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-previsualisation
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Setup npm
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate and build the public allowlist
+        run: npm test
+
+      - name: Build the preview package and its manifest
+        run: |
+          node scripts/cloudflare-package.mjs --previsualisation
+          node scripts/cloudflare-manifest.mjs create previsualisation tmp/cloudflare/manifest.json
+
+      - name: Upload the verified package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloudflare-previsualisation
+          path: |
+            dist-cloudflare-previsualisation/
+            tmp/cloudflare/manifest.json
+          include-hidden-files: false
+          if-no-files-found: error
+          retention-days: 30
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: cloudflare-previsualisation
+      url: https://ape-previsualisation-statique.auto-pieces-equipements.workers.dev/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Setup npm
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+      - name: Download the package built by this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloudflare-previsualisation
+          path: .
+
+      - name: Check the package against its manifest
+        run: node scripts/cloudflare-manifest.mjs verify previsualisation tmp/cloudflare/manifest.json
+
+      - name: Install the locked Wrangler
+        run: npm ci --prefix cloudflare
+
+      - name: Deploy the preview
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_PREVISUALISATION }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+          DEPLOY_MESSAGE: 'main ${{ github.sha }} run ${{ github.run_id }}'
+        run: npx --no-install wrangler deploy --config wrangler.previsualisation.jsonc --message "$DEPLOY_MESSAGE"
+
+      - name: Record the Cloudflare version in the manifest
+        run: node scripts/cloudflare-manifest.mjs record previsualisation tmp/cloudflare/manifest.json "$RUNNER_TEMP/wrangler-output.ndjson"
+
+      - name: Upload the manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloudflare-previsualisation-manifest
+          path: tmp/cloudflare/manifest.json
+          if-no-files-found: error
+          retention-days: 90
+
+  verify:
+    name: Verify the preview
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Download the deployed package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cloudflare-previsualisation
+          path: .
+
+      - name: Check the package against its manifest
+        run: node scripts/cloudflare-manifest.mjs verify previsualisation tmp/cloudflare/manifest.json
+
+      - name: Run the remote acceptance matrix
+        run: node scripts/cloudflare-recette.mjs --previsualisation --url https://ape-previsualisation-statique.auto-pieces-equipements.workers.dev/
