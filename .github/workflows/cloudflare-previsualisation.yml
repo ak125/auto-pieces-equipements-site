@@ -91,6 +91,15 @@ jobs:
       - name: Install the locked Wrangler
         run: npm ci --prefix cloudflare
 
+      - name: Refuse an empty Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_PREVISUALISATION }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN//[[:space:]]/}" ]; then
+            echo "::error::Secret CLOUDFLARE_API_TOKEN_PREVISUALISATION vide ou absent dans l'environnement cloudflare-previsualisation."
+            exit 1
+          fi
+
       - name: Deploy the preview
         working-directory: cloudflare
         env:
