@@ -166,6 +166,30 @@ changent pas.
   noindex. Après publication, `node scripts/cloudflare-recette.mjs --previsualisation --url https://<nom>.<compte>.workers.dev/`
   rejoue la matrice et le vérificateur sur le même paquet ; l'URL du magasin est refusée.
 
+## Publication de la prévisualisation par GitHub Actions (étape 05)
+
+`.github/workflows/cloudflare-previsualisation.yml` publie la prévisualisation
+`workers.dev`, uniquement à la main (`workflow_dispatch`) et depuis `main`.
+Aucune PR et aucun push ne la déclenchent : GitHub Pages reste la seule
+publication automatique de la vitrine.
+
+- `build` : `npm test`, paquet de prévisualisation, puis manifeste
+  (`scripts/cloudflare-manifest.mjs create`). Le manifeste relie le commit,
+  l'exécution, la cible, l'empreinte de la configuration Wrangler et celles des
+  31 fichiers publics et des fichiers de contrôle. Le paquet et le manifeste
+  sont conservés comme artefact de l'exécution.
+- `deploy` : environnement `cloudflare-previsualisation`, soumis à approbation.
+  Le job vérifie l'artefact contre le manifeste et le commit de l'exécution, déploie
+  avec le Wrangler verrouillé de `cloudflare/`, puis rattache la version Cloudflare
+  au manifeste (`record`, lu dans la sortie `WRANGLER_OUTPUT_FILE_PATH`). C'est le
+  seul job qui reçoit le secret `CLOUDFLARE_API_TOKEN_PREVISUALISATION`, un jeton
+  limité à l'édition des Workers du compte, et la variable `CLOUDFLARE_ACCOUNT_ID`.
+- `verify` : nouvelle vérification de l'artefact, puis recette distante
+  (`cloudflare-recette.mjs --previsualisation --url …`). Un échec reste rouge.
+
+Retour à une version saine : `wrangler rollback <version>` avec la configuration
+de prévisualisation, ou relance du workflow sur un commit sain de `main`.
+
 ## Contrôle de types du JavaScript actif
 
 `npm run typecheck` contrôle les fichiers JavaScript actifs sans les convertir
@@ -174,7 +198,7 @@ par les workflows qualité et publication.
 
 - `tsconfig.browser.json` : `assets/site.js`, avec les API DOM et sans les
   variables globales Node.
-- `tsconfig.server.json` : scripts Node du dépôt (politique HTTP, socle, liste publique, données du catalogue, génération, build, validation, paquet et recette Cloudflare et
+- `tsconfig.server.json` : scripts Node du dépôt (politique HTTP, socle, liste publique, données du catalogue, génération, build, validation, paquet, manifeste et recette Cloudflare et
   configuration Vite, avec les types Node 24 et sans le DOM.
 
 Les deux activent `strict`, `checkJs` et `noUncheckedIndexedAccess`, sans émission.

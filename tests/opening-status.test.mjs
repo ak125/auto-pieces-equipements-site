@@ -223,6 +223,8 @@ test('missing or malformed schedule never claims the shop is open', () => {
 });
 
 test('closed visitors see the next opening in the Paris calendar', () => {
+  // Weekly schedule only: real exceptions in data/store-hours.json must not change these calendar cases.
+  const configuration = JSON.stringify({ ...storeHours, exceptions: {} });
   for (const [instant, expected] of [
     ['2026-09-28T04:00:00Z', /aujourd’hui à 9h30/],
     ['2026-09-11T11:30:00Z', /aujourd’hui à 14h30/],
@@ -234,7 +236,7 @@ test('closed visitors see the next opening in the Paris calendar', () => {
     ['2026-03-28T15:00:00Z', /lundi 30 mars à 9h30/],
     ['2026-10-24T14:00:00Z', /lundi 26 octobre à 9h30/]
   ]) {
-    const browser = page(instant);
+    const browser = page(instant, { configuration });
     assert.equal(browser.open, false, instant);
     assert.match(browser.text, /prochaine ouverture/);
     assert.match(browser.text, expected, instant);
